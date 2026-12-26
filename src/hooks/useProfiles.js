@@ -2,9 +2,7 @@ import { useState, useCallback, useEffect } from 'react'
 import { loadStore, saveKey, lsGet, lsSet } from '../lib/fileStore'
 
 const DEFAULT_CONFIG = {
-  host: 'localhost',
-  port: '5005',
-  room: 'Living Room',
+  room: 'Den',
 }
 
 const DEFAULT_PROFILES = [

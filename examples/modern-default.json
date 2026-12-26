@@ -1,0 +1,17 @@
+{
+  "name": "My Home",
+  "subtitle": "Sonos Audio",
+  "established": "",
+  "logo": "",
+  "favicon": "",
+  "theme": {
+    "accentPrimary": "#6366f1",
+    "accentSecondary": "#818cf8",
+    "bgPrimary": "#09090b",
+    "bgSecondary": "#0f0f12",
+    "bgCard": "#18181b",
+    "bgElevated": "#1f1f23",
+    "headerBg": "rgba(9, 9, 11, 0.9)",
+    "navBg": "rgba(9, 9, 11, 0.92)"
+  }
+}

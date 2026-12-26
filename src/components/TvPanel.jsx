@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { MessageSquareText, Moon } from 'lucide-react'
+import { sonosUrl } from '../lib/sonosApi'
 
 /**
  * Shown on the Now Playing tab while the soundbar is playing TV audio.
@@ -18,10 +19,7 @@ export default function TvPanel({ config, state, groupMembers, onLog }) {
   useEffect(() => { setNight(!!eq.nightMode) }, [eq.nightMode])
 
   const send = (command, enabled) => {
-    const url = `/sonos-proxy?url=${encodeURIComponent(
-      `http://${config.host}:${config.port}/${encodeURIComponent(config.room)}/${command}/${enabled ? 'on' : 'off'}`
-    )}`
-    fetch(url).catch(() => {})
+    fetch(sonosUrl(config.room, command, enabled ? 'on' : 'off')).catch(() => {})
   }
 
   const toggleSpeech = (enabled) => {

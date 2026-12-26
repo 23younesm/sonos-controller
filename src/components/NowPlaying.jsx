@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { Music2, SkipBack, SkipForward, Play, Pause, ListMusic, Maximize2, Tv } from 'lucide-react'
 import { resolveArt } from '../lib/sonosArt'
 import { isTvAudio } from '../lib/tv'
+import { sonosUrl } from '../lib/sonosApi'
 import NowPlayingExpanded from './NowPlayingExpanded'
 
 function EqBars() {
@@ -25,8 +26,7 @@ function TransportControls({ config, playbackState, onAction }) {
     busyRef.current = true
     setBusy(true)
     try {
-      const room = encodeURIComponent(config.room)
-      await fetch(`/sonos-proxy?url=${encodeURIComponent(`http://${config.host}:${config.port}/${room}/${action}`)}`)
+      await fetch(sonosUrl(config.room, action))
       const isTrackChange = action === 'next' || action === 'previous'
       timersRef.current.push(setTimeout(onAction, isTrackChange ? 500 : 400))
       if (isTrackChange) timersRef.current.push(setTimeout(onAction, 1500))
@@ -62,7 +62,7 @@ export default function NowPlaying({ state, config, deviceBase, onTransportActio
   const track     = state?.currentTrack
   const hasTrack  = track && (track.title || track.artist)
   const artSrc    = resolveArt(track, deviceBase)
-  const showControls = config?.host && (isPlaying || isPaused)
+  const showControls = config?.room && (isPlaying || isPaused)
   const canExpand = hasTrack && (isPlaying || isPaused)
 
   if (!state) {

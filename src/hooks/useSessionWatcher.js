@@ -50,10 +50,7 @@ export function useSessionWatcher({ config, onSessionStart }) {
 
     const poll = async () => {
       try {
-        const url = `/sonos-proxy?url=${encodeURIComponent(
-          `http://${config.host}:${config.port}/${encodeURIComponent(config.room)}/state`
-        )}`
-        const res = await fetch(url)
+        const res = await fetch(`/api/sonos/${encodeURIComponent(config.room)}/state`)
         if (!res.ok) return
         const data = await res.json()
         const state = data.playbackState // e.g. "PLAYING", "STOPPED", "PAUSED_PLAYBACK"

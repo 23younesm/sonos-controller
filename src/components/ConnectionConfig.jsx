@@ -2,24 +2,18 @@ import { useState } from 'react'
 import { CheckCircle, XCircle, Wifi } from 'lucide-react'
 
 export default function ConnectionConfig({ config, onSave, onTest, testing }) {
-  const [form, setForm] = useState({ ...config })
+  const [form, setForm] = useState({ room: config.room || '' })
   const [testResult, setTestResult] = useState(null)
   const [saved, setSaved] = useState(false)
 
-  const set = (key) => (e) => {
-    setForm((f) => ({ ...f, [key]: e.target.value }))
-    setTestResult(null)
-    setSaved(false)
-  }
-
   const handleTest = async () => {
     setTestResult(null)
-    const result = await onTest(form)
+    const result = await onTest({ ...config, room: form.room })
     setTestResult(result)
   }
 
   const handleSave = () => {
-    onSave(form)
+    onSave({ ...config, room: form.room })
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
   }
@@ -27,44 +21,16 @@ export default function ConnectionConfig({ config, onSave, onTest, testing }) {
   return (
     <div className="settings-card">
       <div className="form-group">
-        <label className="form-label">Host / IP Address</label>
-        <input
-          className="form-input"
-          type="text"
-          placeholder=""
-          value={form.host}
-          onChange={set('host')}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-        />
-      </div>
-
-      <div className="form-group">
-        <label className="form-label">Port</label>
-        <input
-          className="form-input"
-          type="number"
-          placeholder="5005"
-          value={form.port}
-          onChange={set('port')}
-          min={1}
-          max={65535}
-          inputMode="numeric"
-        />
-      </div>
-
-      <div className="form-group">
         <label className="form-label">Room Name</label>
         <input
           className="form-input"
           type="text"
-          placeholder="My Room"
+          placeholder="Den"
           value={form.room}
-          onChange={set('room')}
+          onChange={(e) => { setForm({ room: e.target.value }); setTestResult(null); setSaved(false) }}
         />
         <span style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
-          Must match the room name exactly in your Sonos app
+          Select a room from the zone picker above, or type a name manually
         </span>
       </div>
 
@@ -79,7 +45,7 @@ export default function ConnectionConfig({ config, onSave, onTest, testing }) {
         <button
           className="btn btn-secondary"
           onClick={handleTest}
-          disabled={testing}
+          disabled={testing || !form.room}
           style={{ flex: 1 }}
         >
           {testing ? (
@@ -100,7 +66,7 @@ export default function ConnectionConfig({ config, onSave, onTest, testing }) {
           onClick={handleSave}
           style={{ flex: 1 }}
         >
-          {saved ? '✓ Saved' : 'Save Config'}
+          {saved ? '✓ Saved' : 'Save'}
         </button>
       </div>
 
@@ -115,8 +81,9 @@ export default function ConnectionConfig({ config, onSave, onTest, testing }) {
           borderLeft: '2px solid var(--border)',
         }}
       >
-        <strong style={{ color: 'var(--text-secondary)' }}>CORS Note:</strong> If you
-        get connection errors, node-sonos-http-api needs CORS enabled. Start it with{' '}
+        <strong style={{ color: 'var(--text-secondary)' }}>Direct UPnP:</strong> This
+        controller talks directly to your Sonos speakers over port 1400. No external
+        API server is needed. Speaker IPs are configured via the{' '}
         <code
           style={{
             background: 'var(--bg-card)',
@@ -125,20 +92,9 @@ export default function ConnectionConfig({ config, onSave, onTest, testing }) {
             fontFamily: 'monospace',
           }}
         >
-          node server.js --cors
+          SONOS_DEVICES
         </code>{' '}
-        or add{' '}
-        <code
-          style={{
-            background: 'var(--bg-card)',
-            padding: '1px 5px',
-            borderRadius: 3,
-            fontFamily: 'monospace',
-          }}
-        >
-          "allowCORS": true
-        </code>{' '}
-        to its <code style={{ background: 'var(--bg-card)', padding: '1px 5px', borderRadius: 3, fontFamily: 'monospace' }}>settings.json</code>.
+        environment variable.
       </div>
     </div>
   )

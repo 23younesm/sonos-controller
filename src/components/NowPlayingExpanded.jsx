@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { X, Music2, SkipBack, SkipForward, Play, Pause } from 'lucide-react'
 import { useAlbumColors } from '../lib/useAlbumColors'
+import { sonosUrl } from '../lib/sonosApi'
 
 function EqBars() {
   return (
@@ -28,8 +29,7 @@ export default function NowPlayingExpanded({ state, config, artSrc, onClose, onT
     busyRef.current = true
     setBusy(true)
     try {
-      const room = encodeURIComponent(config.room)
-      await fetch(`/sonos-proxy?url=${encodeURIComponent(`http://${config.host}:${config.port}/${room}/${action}`)}`)
+      await fetch(sonosUrl(config.room, action))
       const isTrackChange = action === 'next' || action === 'previous'
       timersRef.current.push(setTimeout(onTransportAction, isTrackChange ? 500 : 400))
       if (isTrackChange) timersRef.current.push(setTimeout(onTransportAction, 1500))
@@ -99,7 +99,7 @@ export default function NowPlayingExpanded({ state, config, artSrc, onClose, onT
         </div>
 
         {/* Transport controls */}
-        {config?.host && (
+        {config?.room && (
           <div className="npx-controls">
             <button
               className="npx-ctrl npx-ctrl--secondary"

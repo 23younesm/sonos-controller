@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Music2 } from 'lucide-react'
 import { resolveArt } from '../lib/sonosArt'
+import { sonosUrl } from '../lib/sonosApi'
 
 function QueueTrack({ track, index, isCurrent, deviceBase }) {
   const artSrc = resolveArt(track, deviceBase)
@@ -30,15 +31,11 @@ export default function Queue({ config, deviceBase, currentTrackNo, playbackStat
   const abortRef = useRef(null)
 
   const fetchQueue = useCallback(async () => {
-    if (!config?.host || !config?.port || !config?.room) return
+    if (!config?.room) return
     abortRef.current?.abort()
     abortRef.current = new AbortController()
     try {
-      const room = encodeURIComponent(config.room)
-      const url = `/sonos-proxy?url=${encodeURIComponent(
-        `http://${config.host}:${config.port}/${room}/queue/200`
-      )}`
-      const res = await fetch(url, { signal: abortRef.current.signal })
+      const res = await fetch(sonosUrl(config.room, 'queue', '200'), { signal: abortRef.current.signal })
       if (!res.ok) return
       const data = await res.json()
       setTracks(Array.isArray(data) ? data : [])

@@ -1,0 +1,18 @@
+services:
+  sonos-controller:
+    build: .
+    container_name: sonos-controller
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      - PORT=3000
+      - SONOS_DEVICES=${SONOS_DEVICES:-}
+    volumes:
+      - sonos-data:/data
+      - ./property-config.json:/config/property-config.json:ro
+
+volumes:
+  sonos-data:

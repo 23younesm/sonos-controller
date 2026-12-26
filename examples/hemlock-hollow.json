@@ -1,0 +1,17 @@
+{
+  "name": "Hemlock Hollow Farms",
+  "subtitle": "Sound System",
+  "established": "2022",
+  "logo": "",
+  "favicon": "",
+  "theme": {
+    "accentPrimary": "#c4714a",
+    "accentSecondary": "#e8956b",
+    "bgPrimary": "#0a0908",
+    "bgSecondary": "#12100e",
+    "bgCard": "#1a1714",
+    "bgElevated": "#221f1b",
+    "headerBg": "rgba(10, 9, 8, 0.9)",
+    "navBg": "rgba(10, 9, 8, 0.92)"
+  }
+}

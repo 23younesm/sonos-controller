@@ -6,7 +6,10 @@
 export function resolveArt(track, deviceBase) {
   const relative = track?.albumArtUri
   if (relative && deviceBase) {
-    return `/sonos-proxy?url=${encodeURIComponent(`${deviceBase}${relative}`)}`
+    if (relative.startsWith('/')) {
+      return `/sonos-proxy?url=${encodeURIComponent(`${deviceBase}${relative}`)}`
+    }
+    return `/sonos-proxy?url=${encodeURIComponent(relative)}`
   }
   const absolute = track?.absoluteAlbumArtUri
   if (absolute?.startsWith('http')) {

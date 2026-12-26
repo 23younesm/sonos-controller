@@ -1,23 +1,15 @@
 import { useState, useCallback } from 'react'
+import { sonosUrl } from '../lib/sonosApi'
 
 function boolToOnOff(val) {
   return val ? 'on' : 'off'
 }
 
-/**
- * Routes all Sonos API calls through the Vite dev-server proxy at /sonos-proxy.
- * This avoids CORS entirely — the browser calls localhost, Node.js forwards
- * the request to the Sonos API on the local network.
- */
-function proxyUrl(targetUrl) {
-  return `/sonos-proxy?url=${encodeURIComponent(targetUrl)}`
-}
-
-async function apiGet(targetUrl) {
+async function apiGet(url) {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 9000)
   try {
-    const res = await fetch(proxyUrl(targetUrl), { signal: controller.signal })
+    const res = await fetch(url, { signal: controller.signal })
     clearTimeout(timeout)
     return res
   } catch (err) {
@@ -31,28 +23,21 @@ export function useSonosApi() {
   const [testing, setTesting] = useState(false)
   const [fetchingSettings, setFetchingSettings] = useState(false)
 
-  const buildBase = (config) => `http://${config.host}:${config.port}`
-
   const testConnection = useCallback(async (config) => {
     setTesting(true)
-    const url = `${buildBase(config)}/${encodeURIComponent(config.room)}/state`
     try {
-      const res = await apiGet(url)
-      if (res.status === 502) {
-        let body = ''
-        try { body = await res.text() } catch {}
-        const msg = (body.includes('ENOTFOUND') || body.includes('getaddrinfo'))
-          ? `Host not found: "${config.host}" — check the IP address.`
-          : `Connection refused — is node-sonos-http-api running on ${config.host}:${config.port}?`
-        return { ok: false, message: msg }
+      const res = await apiGet(sonosUrl(config.room, 'state'))
+      if (res.status === 404) {
+        return { ok: false, message: `Room "${config.room}" not found — check the zone selector.` }
       }
-      if (res.status === 504) {
-        return { ok: false, message: `Connection timed out — check host/port.` }
+      if (res.status >= 500) {
+        const body = await res.text().catch(() => '')
+        return { ok: false, message: body.includes('timeout') ? 'Speaker timed out — is it powered on?' : `Speaker error (${res.status})` }
       }
-      if (res.ok || res.status < 500) {
+      if (res.ok) {
         return { ok: true, message: 'Connected successfully' }
       }
-      return { ok: false, message: `Server returned ${res.status}` }
+      return { ok: false, message: `Unexpected response (${res.status})` }
     } catch (err) {
       if (err.name === 'AbortError') {
         return { ok: false, message: 'Request timed out (9s)' }
@@ -65,18 +50,17 @@ export function useSonosApi() {
 
   const applyProfile = useCallback(async (config, profile) => {
     setApplying(true)
-    const base = buildBase(config)
-    const room = encodeURIComponent(config.room)
+    const room = config.room
 
     const commands = [
-      `${base}/${room}/volume/${profile.volume}`,
-      `${base}/${room}/bass/${profile.bass}`,
-      `${base}/${room}/treble/${profile.treble}`,
-      `${base}/${room}/nightmode/${boolToOnOff(profile.nightMode)}`,
-      `${base}/${room}/speechenhancement/${boolToOnOff(profile.speechEnhancement)}`,
-      `${base}/${room}/sub/${profile.subwooferEnabled !== false ? 'on' : 'off'}`,
+      sonosUrl(room, 'volume', profile.volume),
+      sonosUrl(room, 'bass', profile.bass),
+      sonosUrl(room, 'treble', profile.treble),
+      sonosUrl(room, 'nightmode', boolToOnOff(profile.nightMode)),
+      sonosUrl(room, 'speechenhancement', boolToOnOff(profile.speechEnhancement)),
+      sonosUrl(room, 'sub', profile.subwooferEnabled !== false ? 'on' : 'off'),
       ...(profile.subwooferEnabled !== false
-        ? [`${base}/${room}/sub/gain/${profile.subwooferGain}`]
+        ? [sonosUrl(room, 'sub', `gain/${profile.subwooferGain}`)]
         : []),
     ]
 
@@ -95,7 +79,7 @@ export function useSonosApi() {
     if (failures.length > 0 && failures.length === results.length) {
       return {
         ok: false,
-        message: `All commands failed — check Settings and confirm the API is reachable.`,
+        message: `All commands failed — check Settings and confirm the speakers are reachable.`,
         results,
       }
     }
@@ -113,15 +97,14 @@ export function useSonosApi() {
 
   const fetchCurrentSettings = useCallback(async (config) => {
     setFetchingSettings(true)
-    const base = buildBase(config)
-    const room = encodeURIComponent(config.room)
     try {
-      const res = await apiGet(`${base}/${room}/state`)
+      const res = await apiGet(sonosUrl(config.room, 'state'))
       if (!res.ok && res.status >= 500) {
         return { ok: false, message: `Failed to fetch state (${res.status})` }
       }
       const data = await res.json()
       const eq = data.equalizer || {}
+      const sub = data.sub || {}
       return {
         ok: true,
         settings: {
@@ -129,8 +112,8 @@ export function useSonosApi() {
           bass: typeof eq.bass === 'number' ? eq.bass : 0,
           treble: typeof eq.treble === 'number' ? eq.treble : 0,
           nightMode: !!eq.nightMode,
-          subwooferEnabled: typeof eq.subEnabled === 'boolean' ? eq.subEnabled : false,
-          subwooferGain: typeof eq.subGain === 'number' ? eq.subGain : 0,
+          subwooferEnabled: typeof sub.enabled === 'boolean' ? sub.enabled : false,
+          subwooferGain: typeof sub.gain === 'number' ? sub.gain : 0,
         },
       }
     } catch (err) {

@@ -11,29 +11,23 @@ export function useNowPlaying({ config, enabled = true }) {
   const timerRef      = useRef(null)
   const pollRef       = useRef(null)
   const deviceBaseRef = useRef(null)
-  const stateKeyRef   = useRef(null) // change-detection key to skip no-op re-renders
+  const stateKeyRef   = useRef(null)
 
   useEffect(() => {
-    if (!enabled || !config?.host) return
+    if (!enabled || !config?.room) return
 
     const poll = async () => {
       try {
-        // Use /zones so we get groupState.volume AND can extract the device base URL
-        // (needed to construct per-track art URLs via the Sonos device's /getaa endpoint)
-        const url = `/sonos-proxy?url=${encodeURIComponent(
-          `http://${config.host}:${config.port}/zones`
-        )}`
-        const res = await fetch(url)
+        const res = await fetch('/api/zones')
         if (!res.ok) return
         const zones = await res.json()
+        if (!Array.isArray(zones)) return
 
-        const zone = zones.find(z => z.members.some(m => m.roomName === config.room))
+        const zone = zones.find(z => z.members?.some(m => m.roomName === config.room))
         if (!zone) return
 
-        const trackState = zone.coordinator.state
+        const trackState = zone.coordinator?.state || zone.state
 
-        // Extract device base URL from anywhere in the zone JSON (e.g. http://192.168.50.x:1400)
-        // This is stable across polls so we only update when not yet known
         if (!deviceBaseRef.current) {
           const match = JSON.stringify(zone).match(/http:\/\/\d+\.\d+\.\d+\.\d+:1400/)
           if (match) {
@@ -42,18 +36,17 @@ export function useNowPlaying({ config, enabled = true }) {
           }
         }
 
-        // Only re-render when something meaningful changed
-        const eq = trackState.equalizer || {}
-        const sub = trackState.sub || {}
+        const eq = trackState?.equalizer || {}
+        const sub = trackState?.sub || {}
         const stateKey = [
-          trackState.playbackState, trackState.trackNo, trackState.currentTrack?.title, trackState.currentTrack?.uri,
+          trackState?.playbackState, trackState?.trackNo, trackState?.currentTrack?.title, trackState?.currentTrack?.uri,
           eq.nightMode, eq.speechEnhancement, sub.enabled, sub.gain,
         ].join('|')
         if (stateKey !== stateKeyRef.current) {
           stateKeyRef.current = stateKey
           setState(trackState)
         }
-        const newMembers = zone.members.map(m => m.roomName)
+        const newMembers = (zone.members || []).map(m => m.roomName)
         setGroupMembers(prev =>
           prev.join(',') === newMembers.join(',') ? prev : newMembers
         )

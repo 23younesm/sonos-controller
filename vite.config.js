@@ -6,13 +6,8 @@ import fs from 'fs'
 import path from 'path'
 
 const DATA_FILE = path.resolve(__dirname, 'sonos-data.json')
+const CONFIG_FILE = path.resolve(__dirname, 'property-config.json')
 
-/**
- * Vite plugin: persists app state to sonos-data.json so data survives
- * port changes (localStorage is origin-bound; this file is not).
- * GET /sonos-store  → returns the full JSON object
- * POST /sonos-store → merges posted keys into the file
- */
 function sonosStorePlugin() {
   return {
     name: 'sonos-store',
@@ -71,11 +66,6 @@ function sonosStorePlugin() {
   }
 }
 
-/**
- * Vite plugin: proxies GET /sonos-proxy?url=<encoded-target-url>
- * through Node.js so the browser never makes a cross-origin request.
- * This completely eliminates CORS issues with node-sonos-http-api.
- */
 function sonosProxyPlugin() {
   return {
     name: 'sonos-proxy',
@@ -95,7 +85,6 @@ function sonosProxyPlugin() {
           return
         }
 
-        // Validate URL before passing to http.request
         try { new URL(targetUrl) } catch {
           res.statusCode = 400
           res.setHeader('Content-Type', 'application/json')
@@ -103,16 +92,13 @@ function sonosProxyPlugin() {
           return
         }
 
-        // Set CORS headers so the browser accepts our proxy response
         res.setHeader('Access-Control-Allow-Origin', '*')
 
         const transport = targetUrl.startsWith('https:') ? https : http
         const proxyReq = transport.request(targetUrl, { method: 'GET', timeout: 8000 }, (proxyRes) => {
           res.statusCode = proxyRes.statusCode
-          // Pass through the real content-type so images render correctly
           const contentType = proxyRes.headers['content-type']
           if (contentType) res.setHeader('Content-Type', contentType)
-          // Collect binary-safe chunks as Buffers
           const chunks = []
           proxyRes.on('data', (chunk) => { chunks.push(chunk) })
           proxyRes.on('end', () => res.end(Buffer.concat(chunks)))
@@ -135,8 +121,84 @@ function sonosProxyPlugin() {
   }
 }
 
+function propertyConfigPlugin() {
+  return {
+    name: 'property-config',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (req.url.split('?')[0] !== '/api/property-config') return next()
+        res.setHeader('Content-Type', 'application/json')
+        fs.promises.readFile(CONFIG_FILE, 'utf8')
+          .then(raw => { res.statusCode = 200; res.end(raw) })
+          .catch(() => {
+            res.statusCode = 200
+            res.end(JSON.stringify({ name: 'Sonos Controller', subtitle: 'Sound System', theme: {} }))
+          })
+      })
+    },
+  }
+}
+
+function apiZonesPlugin() {
+  return {
+    name: 'api-zones',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (req.url.split('?')[0] !== '/api/zones') return next()
+        res.setHeader('Content-Type', 'application/json')
+        res.setHeader('Access-Control-Allow-Origin', '*')
+        res.statusCode = 200
+        res.end(JSON.stringify({ useProxy: true }))
+      })
+    },
+  }
+}
+
+function apiSonosPlugin() {
+  return {
+    name: 'api-sonos',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (!req.url.startsWith('/api/sonos/')) return next()
+        res.setHeader('Content-Type', 'application/json')
+        res.setHeader('Access-Control-Allow-Origin', '*')
+        res.statusCode = 501
+        res.end(JSON.stringify({ error: 'Direct UPnP control requires the production server (npm start). Run: npm run build && node server.js' }))
+      })
+    },
+  }
+}
+
+function apiSpotifyPlugin() {
+  return {
+    name: 'api-spotify',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (!req.url.startsWith('/api/spotify/')) return next()
+        res.setHeader('Content-Type', 'application/json')
+        res.statusCode = 501
+        res.end(JSON.stringify({ error: 'Spotify integration requires the production server (npm start). Run: npm run build && node server.js' }))
+      })
+    },
+  }
+}
+
+function healthPlugin() {
+  return {
+    name: 'health',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (req.url.split('?')[0] !== '/health') return next()
+        res.setHeader('Content-Type', 'application/json')
+        res.statusCode = 200
+        res.end(JSON.stringify({ status: 'ok' }))
+      })
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), sonosStorePlugin(), sonosProxyPlugin()],
+  plugins: [react(), sonosStorePlugin(), sonosProxyPlugin(), propertyConfigPlugin(), apiZonesPlugin(), apiSonosPlugin(), apiSpotifyPlugin(), healthPlugin()],
   server: {
     host: true,
     port: process.env.PORT ? parseInt(process.env.PORT) : 5173,
